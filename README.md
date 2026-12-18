@@ -2,7 +2,7 @@
 
 **Add-on ID:** `spreadsheetHeaderVerbalizer`  
 **Author:** Arslan Anwar  
-**Version:** 1.0.0  
+**Version:** 1.0.1  
 **Compatibility:** NVDA 2024.1 to 2026.3+  
 **Supported Apps:** Google Sheets (Chrome, Brave, Edge) & Microsoft Excel (COM and UIA modes)
 
