@@ -143,6 +143,27 @@ class TestExcelVerbalizer(unittest.TestCase):
         v3 = ExcelRowVerbalizer(configPath=self.cfgPath)
         self.assertIsNone(v3.getHeaderRow("C:\\Docs\\Budget.xlsx::Q1"))
 
+    def test_empty_cell_with_named_property_does_not_speak_repr(self):
+        class NamedProperty:
+            pass
+
+        class EmptyCellWorksheet(MockWorksheet):
+            def Cells(self, row, col):
+                return MockCellValue(text="", value=NamedProperty())
+
+        ws = EmptyCellWorksheet(name="Q1", workbook=MockWorkbook("Budget.xlsx"))
+        v = ExcelRowVerbalizer(configPath=self.cfgPath)
+        cellD1 = MockExcelCellObj(rowNumber=1, columnNumber=4, worksheet=ws)
+        cellD2 = MockExcelCellObj(rowNumber=2, columnNumber=4, worksheet=ws)
+
+        with patch("globalPlugins.spreadsheetHeaderVerbalizer.excel_verbalizer.ui.message"):
+            v.toggleRowVerbalization(cellD1)
+
+        with patch("globalPlugins.spreadsheetHeaderVerbalizer.excel_verbalizer.ui.message") as mockMsg:
+            v._lastPos = ("C:\\Docs\\Budget.xlsx::Q1", 1)
+            v.handleGainFocus(cellD2)
+            mockMsg.assert_not_called()
+
     def test_announce_only_on_column_change(self):
         v = ExcelRowVerbalizer(configPath=self.cfgPath)
         cellB1 = MockExcelCellObj(rowNumber=1, columnNumber=2, worksheet=self.ws)

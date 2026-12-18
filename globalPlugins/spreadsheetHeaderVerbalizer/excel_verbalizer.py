@@ -373,16 +373,21 @@ class ExcelRowVerbalizer:
 
     def getHeaderCellText(self, obj, info: ExcelCellInfo, headerRow: int) -> str:
         """Reads the text of cell (headerRow, info.col) from COM or UIA."""
-        # 1. Try COM Worksheet.Cells(headerRow, col).Text
+        # 1. Try COM Worksheet.Cells(headerRow, col).Text / .Value
         ws = info.worksheetObj
         if ws is not None:
             try:
                 cell = ws.Cells(headerRow, info.col)
                 text = getattr(cell, "Text", None)
-                if text is not None and str(text).strip():
-                    return str(text).strip()
+                if isinstance(text, str) and text.strip():
+                    return text.strip()
                 val = getattr(cell, "Value", None)
-                if val is not None and str(val).strip():
+                if callable(val) or type(val).__name__ == "NamedProperty":
+                    try:
+                        val = val()
+                    except Exception:
+                        val = None
+                if isinstance(val, (str, int, float, bool)) and str(val).strip():
                     return str(val).strip()
                 return ""
             except Exception:
