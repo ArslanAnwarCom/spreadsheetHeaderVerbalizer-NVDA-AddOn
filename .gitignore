@@ -4,3 +4,4 @@ __pycache__/
 debug_log.txt
 *.nvda-addon
 .vscode/
+Bin/
