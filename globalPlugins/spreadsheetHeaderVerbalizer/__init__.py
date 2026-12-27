@@ -11,7 +11,7 @@ try:
     import config
     import globalPluginHandler
     import globalVars
-    import gui
+    import inputCore
     from gui import guiHelper, settingsDialogs
     try:
         from gui import NVDASettingsDialog
@@ -30,7 +30,7 @@ except ImportError:
     config = None
     globalPluginHandler = type("globalPluginHandler", (), {"GlobalPlugin": object})
     globalVars = None
-    gui = None
+    inputCore = None
     guiHelper = None
     settingsDialogs = None
     NVDASettingsDialog = None
@@ -64,10 +64,13 @@ from .updater import (
     isLegacySelfAddon,
 )
 from .verbalizer import (
+    ColumnAxis,
+    RowAxis,
     VerbalizationChecker,
     getGoogleSheetsDocId,
     isChrome,
     isGoogleSheets,
+    isGoogleSheetsWindow,
     debugLog,
 )
 
@@ -104,7 +107,8 @@ class SpreadsheetHeaderVerbalizerPanel(SettingsPanel):
 class GlobalPlugin(globalPluginHandler.GlobalPlugin):
     """
     NVDA Global Plugin that toggles verbalizing the currently focused row
-    on column changes in Google Sheets and Microsoft Excel purely on-demand via NVDA+Shift+R,
+    on column changes (NVDA+Shift+R) or the current column on row changes (NVDA+Shift+C)
+    in Google Sheets and Microsoft Excel purely on-demand,
     and includes an NVDA Settings panel + GitHub Releases auto-updater.
     """
 
@@ -114,7 +118,6 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self._checker: Optional[VerbalizationChecker] = None
         self._excelVerbalizer = ExcelRowVerbalizer()
         self._startupTimer = None
-        self._updateMenuItem = None
 
         if addonHandler is not None:
             try:
@@ -131,7 +134,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
             ):
                 NVDASettingsDialog.categoryClasses.append(SpreadsheetHeaderVerbalizerPanel)
 
-        self._initToolsMenu()
+        if inputCore is not None:
+            inputCore.decide_executeGesture.register(self._resolveShortcutConflict)
 
         if (
             wx is not None
@@ -148,26 +152,6 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         self._startupTimer = None
         checkForUpdates(manual=False)
 
-    def _initToolsMenu(self):
-        if gui is None or wx is None:
-            return
-        try:
-            toolsMenu = gui.mainFrame.sysTrayIcon.toolsMenu
-            self._updateMenuItem = toolsMenu.Append(
-                wx.ID_ANY,
-                _("Check for Spreadsheet Header Verbalizer updates..."),
-            )
-            gui.mainFrame.sysTrayIcon.Bind(
-                wx.EVT_MENU,
-                self._onMenuCheckUpdates,
-                self._updateMenuItem,
-            )
-        except Exception as e:
-            debugLog(f"Failed to register Tools menu item: {e}")
-
-    def _onMenuCheckUpdates(self, evt):
-        checkForUpdates(manual=True)
-
     def markDocumentVerified(self, obj):
         """No-op kept for backwards compatibility."""
         pass
@@ -177,7 +161,7 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         pass
 
     def event_gainFocus(self, obj, nextHandler):
-        """Announces configured Excel header row cells before the focused cell when moving across columns."""
+        """Announces configured Excel header cells before the focused cell when moving across columns or rows."""
         if isExcel(obj):
             try:
                 self._excelVerbalizer.handleGainFocus(obj)
@@ -187,26 +171,56 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
     def getScript(self, gesture):
         """
-        Only intercept NVDA+Shift+R inside supported browsers or Microsoft Excel;
-        pass the gesture through untouched in all other applications.
+        Only intercept NVDA+Shift+R inside supported browsers or Microsoft Excel, and
+        NVDA+Shift+C inside Google Sheets or Microsoft Excel;
+        pass the gestures through untouched in all other applications.
         """
         script = super().getScript(gesture)
-        if script == self.script_enableRowVerbalization and api is not None:
-            try:
+        if api is None:
+            return script
+        try:
+            if script == self.script_enableRowVerbalization:
                 focus = api.getFocusObject()
                 if not isChrome(focus) and not isExcel(focus):
                     return None
-            except Exception:
-                pass
+            elif script == self.script_enableColumnVerbalization:
+                focus = api.getFocusObject()
+                if not isExcel(focus) and not (isChrome(focus) and isGoogleSheetsWindow()):
+                    return None
+        except Exception:
+            pass
         return script
 
-    def runVerbalizer(self, isManual: bool = True):
-        """Starts the verbalization checker state machine."""
+    def _resolveShortcutConflict(self, gesture=None, **kwargs):
+        """
+        Makes this add-on's header shortcuts win over another add-on's inside spreadsheets.
+        NVDA asks add-ons for a script in no fixed order, so when another one (such as Typing SFX)
+        also uses NVDA+Shift+C, either could run. Shortcuts that the user has changed in the
+        Input Gestures dialog are left alone. Always returns True, so the key press carries on.
+        """
+        try:
+            ownScript = self.getScript(gesture)
+            if ownScript is None or ownScript not in (
+                self.script_enableRowVerbalization,
+                self.script_enableColumnVerbalization,
+            ):
+                return True
+            if scriptHandler.getGlobalMapScripts(gesture):
+                return True
+            otherOwner = getattr(gesture.script, "__self__", None)
+            if otherOwner is not self and isinstance(otherOwner, globalPluginHandler.GlobalPlugin):
+                gesture.script = ownScript
+        except Exception as e:
+            debugLog(f"Shortcut conflict check failed: {e}")
+        return True
+
+    def runVerbalizer(self, isManual: bool = True, axis=RowAxis):
+        """Starts the verbalization checker state machine for a header row or header column."""
         if self._checker and self._checker.isRunning:
             ui.message(_("Google Sheets verbalization check is already in progress."))
             return
 
-        self._checker = VerbalizationChecker(self, isManual=isManual)
+        self._checker = VerbalizationChecker(self, isManual=isManual, axis=axis)
         self._checker.start()
 
     @scriptHandler.script(
@@ -230,7 +244,27 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         ui.message(_("Not in a Google Sheets or Excel document."))
 
     @scriptHandler.script(
-        description=_("Checks GitHub for Spreadsheet Header Verbalizer updates."),
+        description=_(
+            "Toggles verbalizing the currently focused column on row changes in Google Sheets and Microsoft Excel."
+        ),
+        category=_("Google Sheets and Excel"),
+        gesture="kb:NVDA+shift+c",
+    )
+    def script_enableColumnVerbalization(self, gesture):
+        """Manual shortcut: NVDA+Shift+C."""
+        focus = api.getFocusObject()
+        if isExcel(focus):
+            self._excelVerbalizer.toggleColumnVerbalization(focus)
+            return
+
+        if isGoogleSheets(focus):
+            self.runVerbalizer(isManual=True, axis=ColumnAxis)
+            return
+
+        ui.message(_("Not in a Google Sheets or Excel document."))
+
+    @scriptHandler.script(
+        description=_("Checks for Spreadsheet Header Verbalizer add-on updates."),
         category=_("Google Sheets and Excel"),
     )
     def script_checkForUpdates(self, gesture):
@@ -238,7 +272,10 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
         checkForUpdates(manual=True)
 
     def terminate(self):
-        """Cleans up active state machine, updater timer, Settings panel, and Tools menu item."""
+        """Cleans up active state machine, updater timer, and Settings panel."""
+        if inputCore is not None:
+            inputCore.decide_executeGesture.unregister(self._resolveShortcutConflict)
+
         if self._startupTimer is not None:
             try:
                 self._startupTimer.Stop()
@@ -251,13 +288,6 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
                 NVDASettingsDialog.categoryClasses.remove(SpreadsheetHeaderVerbalizerPanel)
             except ValueError:
                 pass
-
-        if self._updateMenuItem is not None and gui is not None:
-            try:
-                gui.mainFrame.sysTrayIcon.toolsMenu.Remove(self._updateMenuItem)
-            except Exception:
-                pass
-            self._updateMenuItem = None
 
         if self._checker:
             try:

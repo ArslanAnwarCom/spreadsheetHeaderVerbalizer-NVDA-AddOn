@@ -225,7 +225,7 @@ class UpdateAvailableDialog(wx.Dialog):
     def __init__(self, parent, currentVersion, releaseInfo):
         super(UpdateAvailableDialog, self).__init__(
             parent,
-            title=_("Spreadsheet Header Verbalizer Update Available"),
+            title=_("Spreadsheet Header Verbalizer Add-on Update Available"),
             style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER,
         )
         self.currentVersion = currentVersion
@@ -234,7 +234,7 @@ class UpdateAvailableDialog(wx.Dialog):
         mainSizer = wx.BoxSizer(wx.VERTICAL)
 
         introText = _(
-            "A new version of Spreadsheet Header Verbalizer is available.\n\n"
+            "A new version of the Spreadsheet Header Verbalizer add-on is available.\n\n"
             "Installed version: {current}\n"
             "Latest version: {latest}"
         ).format(current=currentVersion, latest=releaseInfo["version"])
@@ -313,7 +313,7 @@ def _downloadAndInstall(releaseInfo, currentVersion):
 
     gui.mainFrame.prePopup()
     progressDlg = wx.ProgressDialog(
-        _("Downloading Spreadsheet Header Verbalizer"),
+        _("Downloading Spreadsheet Header Verbalizer Add-on"),
         _("Downloading version %s...") % releaseInfo["version"],
         maximum=100,
         parent=gui.mainFrame,
@@ -412,9 +412,9 @@ def _finishDownload(progressDlg, result, cancelled, releaseInfo):
         errMsg = result["error"] or _("Unknown download error.")
         res = gui.messageBox(
             _(
-                "Could not download the Spreadsheet Header Verbalizer update.\n\n"
+                "Could not download the Spreadsheet Header Verbalizer add-on update.\n\n"
                 "Error: {error}\n\n"
-                "Would you like to open the GitHub Releases page in your browser instead?"
+                "Would you like to open the release page in your browser instead?"
             ).format(error=errMsg),
             _("Update Download Failed"),
             wx.YES_NO | wx.ICON_ERROR,
@@ -459,7 +459,7 @@ def _finishDownload(progressDlg, result, cancelled, releaseInfo):
 
     restartChoice = gui.messageBox(
         _(
-            "Spreadsheet Header Verbalizer version %s has been installed.\n\n"
+            "Spreadsheet Header Verbalizer add-on version %s has been installed.\n\n"
             "NVDA must restart for the update to take effect. Would you like to restart NVDA now?"
         ) % releaseInfo["version"],
         _("Update Installed"),
@@ -515,7 +515,7 @@ def checkForUpdates(manual=False):
                 wx.CallAfter(
                     gui.messageBox,
                     _("An update check is already in progress."),
-                    _("Spreadsheet Header Verbalizer Updates"),
+                    _("Spreadsheet Header Verbalizer Add-on Updates"),
                     wx.OK | wx.ICON_INFORMATION,
                 )
             return
@@ -532,7 +532,7 @@ def checkForUpdates(manual=False):
                     wx.CallAfter(
                         gui.messageBox,
                         _("No releases are published yet. You are using version %s.") % currentVersion,
-                        _("Spreadsheet Header Verbalizer Updates"),
+                        _("Spreadsheet Header Verbalizer Add-on Updates"),
                         wx.OK | wx.ICON_INFORMATION,
                     )
                 return
@@ -545,8 +545,8 @@ def checkForUpdates(manual=False):
                 if manual and gui is not None:
                     wx.CallAfter(
                         gui.messageBox,
-                        _("You are already using the latest version of Spreadsheet Header Verbalizer (%s).") % currentVersion,
-                        _("Spreadsheet Header Verbalizer Updates"),
+                        _("You are already using the latest version of the Spreadsheet Header Verbalizer add-on (%s).") % currentVersion,
+                        _("Spreadsheet Header Verbalizer Add-on Updates"),
                         wx.OK | wx.ICON_INFORMATION,
                     )
                 return
@@ -565,7 +565,7 @@ def checkForUpdates(manual=False):
                 wx.CallAfter(
                     gui.messageBox,
                     _("Could not check for updates right now.\n\nError: %s") % str(e),
-                    _("Spreadsheet Header Verbalizer Updates"),
+                    _("Spreadsheet Header Verbalizer Add-on Updates"),
                     wx.OK | wx.ICON_ERROR,
                 )
         finally:

@@ -58,6 +58,20 @@ RE_ROW_START = re.compile(
     re.IGNORECASE
 )
 
+# Matches enabled state: "Stop verbalizing column A", "Stop verbalizing column B", etc.
+RE_COLUMN_STOP = re.compile(
+    r"stop\s+verbalizing\s+(?:the\s+)?column(?:\s+([A-Z]{1,3})\b)?",
+    re.IGNORECASE
+)
+
+# Matches disabled state: "Verbalize column A on row changes", etc.
+# "on row changes" is required: the same submenu has a one-off "Verbalize column" command,
+# whose accelerator letter ("Verbalize column l") would otherwise look like a column.
+RE_COLUMN_START = re.compile(
+    r"verbalize\s+(?:the\s+)?column\s+([A-Z]{1,3})\s+on\s+row\s+changes",
+    re.IGNORECASE
+)
+
 # Backward-compatible aliases
 RE_ROW1_STOP = RE_ROW_STOP
 RE_ROW1_START = RE_ROW_START
@@ -79,6 +93,44 @@ def getRowFromMenuItem(text: str, isStop: bool = False) -> str:
         if m and m.group(2):
             return m.group(2)
     return "1"
+
+
+def getColumnFromMenuItem(text: str, isStop: bool = False) -> str:
+    """Extracts the column letters from a menu item text, or an empty string if there are none."""
+    m = (RE_COLUMN_STOP if isStop else RE_COLUMN_START).search(text or "")
+    return (m.group(1) or "").upper() if m else ""
+
+
+class RowAxis:
+    """Google Sheets' setting that reads a header row whenever the column changes."""
+    reStop = RE_ROW_STOP
+    reStart = RE_ROW_START
+    getTarget = staticmethod(getRowFromMenuItem)
+
+    @staticmethod
+    def startMessage(target: str) -> str:
+        return _("Verbalize row {row} on column changes enabled.").format(row=target)
+
+    @staticmethod
+    def stopMessage(target: str) -> str:
+        return _("Stop verbalizing row {row} on column changes.").format(row=target)
+
+
+class ColumnAxis:
+    """Google Sheets' setting that reads a header column whenever the row changes."""
+    reStop = RE_COLUMN_STOP
+    reStart = RE_COLUMN_START
+    getTarget = staticmethod(getColumnFromMenuItem)
+
+    @staticmethod
+    def startMessage(target: str) -> str:
+        return _("Verbalize column {column} on row changes enabled.").format(column=target)
+
+    @staticmethod
+    def stopMessage(target: str) -> str:
+        if not target:
+            return _("Stop verbalizing column on row changes.")
+        return _("Stop verbalizing column {column} on row changes.").format(column=target)
 
 
 def getMnemonic(text: str) -> Optional[str]:
@@ -234,6 +286,19 @@ def isGoogleSheets(obj) -> bool:
     return False
 
 
+def isGoogleSheetsWindow() -> bool:
+    """
+    Checks only the foreground window's title for Google Sheets.
+    Quick enough to call while NVDA is looking up the script for a key press.
+    """
+    try:
+        import winUser
+        title = winUser.getWindowText(api.getForegroundObject().windowHandle) or ""
+    except Exception:
+        return False
+    return "google sheets" in title.lower()
+
+
 def getGoogleSheetsDocId(obj) -> Optional[str]:
     """Extracts a unique, stable document identifier for the active Google Sheet."""
     if not isGoogleSheets(obj):
@@ -285,12 +350,14 @@ def getGoogleSheetsDocId(obj) -> Optional[str]:
 class VerbalizationChecker:
     """
     Asynchronous state machine that safely inspects and enables
-    'Verbalize row 1 on column changes' in Google Sheets.
+    'Verbalize row 1 on column changes' in Google Sheets, or
+    'Verbalize column A on row changes' when axis is ColumnAxis.
     """
 
-    def __init__(self, plugin, isManual: bool = False):
+    def __init__(self, plugin, isManual: bool = False, axis=RowAxis):
         self.plugin = plugin
         self.isManual = isManual
+        self.axis = axis
         self.aborted = False
         self.stepTimer = None
         self.stage = 1
@@ -372,8 +439,8 @@ class VerbalizationChecker:
         debugLog(f"_handleAlreadyOpenMenu: name='{name}', role={role}")
 
         # Already on "Stop verbalizing row..."
-        if RE_ROW_STOP.search(name):
-            rowNum = getRowFromMenuItem(name, isStop=True)
+        if self.axis.reStop.search(name):
+            rowNum = self.axis.getTarget(name, isStop=True)
             if not self.isManual:
                 debugLog(f"Already on 'Stop verbalizing row {rowNum}'. Preserving setting (auto mode).")
                 self.plugin.markDocumentVerified(focus)
@@ -383,17 +450,17 @@ class VerbalizationChecker:
                 debugLog(f"Already on 'Stop verbalizing row {rowNum}'. Activating Stop with Enter (manual mode).")
                 sendKey("enter")
                 self.plugin.unmarkDocumentVerified(focus)
-                msg = _(f"Stop verbalizing row {rowNum} on column changes.")
+                msg = self.axis.stopMessage(rowNum)
                 self.abort(message=msg, sendEscapes=0)
                 return True
 
         # Already on "Verbalize row {N} on column changes"
-        if RE_ROW_START.search(name):
-            rowNum = getRowFromMenuItem(name, isStop=False)
+        if self.axis.reStart.search(name):
+            rowNum = self.axis.getTarget(name, isStop=False)
             debugLog(f"Already on 'Verbalize row {rowNum} on column changes'. Activating.")
             sendKey("enter")
             self.plugin.markDocumentVerified(focus)
-            msg = _(f"Verbalize row {rowNum} on column changes enabled.")
+            msg = self.axis.startMessage(rowNum)
             self.abort(message=msg, sendEscapes=0)
             return True
 
@@ -590,8 +657,8 @@ class VerbalizationChecker:
                 cName = safeGet(child, "name", "") or ""
 
                 # Case 2 / Case 6: "Stop verbalizing row {N}"
-                if RE_ROW_STOP.search(cName):
-                    rowNum = getRowFromMenuItem(cName, isStop=True)
+                if self.axis.reStop.search(cName):
+                    rowNum = self.axis.getTarget(cName, isStop=True)
                     if not self.isManual:
                         debugLog(f"MATCH: Detected already enabled state for row {rowNum} via item '{cName}' in submenu children (auto mode). Preserving.")
                         self.plugin.markDocumentVerified(focus)
@@ -599,15 +666,15 @@ class VerbalizationChecker:
                         return
                     else:
                         debugLog(f"MATCH: Detected enabled state for row {rowNum} via item '{cName}' in submenu children (manual mode). Direct activation.")
-                        msg = _(f"Stop verbalizing row {rowNum} on column changes.")
+                        msg = self.axis.stopMessage(rowNum)
                         self._activateSubmenuItemDirect(cName, rowNum, isStop=True, msg=msg)
                         return
 
                 # Case 1: DISABLED ("Verbalize row {N} on column changes")
-                if RE_ROW_START.search(cName) and not RE_ROW_STOP.search(cName):
-                    rowNum = getRowFromMenuItem(cName, isStop=False)
+                if self.axis.reStart.search(cName) and not self.axis.reStop.search(cName):
+                    rowNum = self.axis.getTarget(cName, isStop=False)
                     debugLog(f"MATCH: Detected disabled state for row {rowNum} via item '{cName}' in submenu children! Direct activation.")
-                    msg = _(f"Verbalize row {rowNum} on column changes enabled.")
+                    msg = self.axis.startMessage(rowNum)
                     self._activateSubmenuItemDirect(cName, rowNum, isStop=False, msg=msg)
                     return
 
@@ -625,7 +692,7 @@ class VerbalizationChecker:
         currentName = safeGet(focus, "name", "") or ""
 
         # If already focused on target item, activate immediately with Enter
-        if currentName == targetName or (isStop and RE_ROW_STOP.search(currentName)) or (not isStop and RE_ROW_START.search(currentName)):
+        if currentName == targetName or (isStop and self.axis.reStop.search(currentName)) or (not isStop and self.axis.reStart.search(currentName)):
             debugLog(f"Already focused on target '{currentName}'. Sending Enter!")
             sendKey("enter")
             if isStop:
@@ -636,7 +703,9 @@ class VerbalizationChecker:
             return
 
         # Check for keyboard mnemonic (e.g. 'w' from 'Verbalize row 4 on column changes w')
-        mnemonic = getMnemonic(targetName)
+        # Look only after the matched label, so that a row number or column letter isn't taken for it.
+        labelMatch = (self.axis.reStop if isStop else self.axis.reStart).search(targetName)
+        mnemonic = getMnemonic(targetName[labelMatch.end():] if labelMatch else targetName)
         if mnemonic:
             debugLog(f"Direct jump: Sending mnemonic key '{mnemonic}' for target '{targetName}'")
             sendKey(mnemonic)
@@ -677,7 +746,7 @@ class VerbalizationChecker:
             return
 
         # 2. Focus jumped directly to target item! Send Enter to activate it
-        if fName == self.targetItem or (self.isStopTarget and RE_ROW_STOP.search(fName)) or (not self.isStopTarget and RE_ROW_START.search(fName)):
+        if fName == self.targetItem or (self.isStopTarget and self.axis.reStop.search(fName)) or (not self.isStopTarget and self.axis.reStart.search(fName)):
             debugLog(f"Mnemonic focused target '{fName}'. Sending Enter to activate!")
             sendKey("enter")
             if self.isStopTarget:
@@ -700,16 +769,16 @@ class VerbalizationChecker:
         fName = safeGet(focus, "name", "") or ""
         debugLog(f"_stepNavigateSubmenuToTarget: target='{self.targetItem}', current='{fName}'")
 
-        if fName == self.targetItem or (self.isStopTarget and RE_ROW_STOP.search(fName)) or (not self.isStopTarget and RE_ROW_START.search(fName)):
-            rowNum = self.targetRowNum or getRowFromMenuItem(fName, isStop=self.isStopTarget)
+        if fName == self.targetItem or (self.isStopTarget and self.axis.reStop.search(fName)) or (not self.isStopTarget and self.axis.reStart.search(fName)):
+            rowNum = self.targetRowNum or self.axis.getTarget(fName, isStop=self.isStopTarget)
             debugLog(f"Reached target '{fName}'. Sending Enter!")
             sendKey("enter")
             if self.isStopTarget:
                 self.plugin.unmarkDocumentVerified(focus)
-                msg = _(f"Stop verbalizing row {rowNum} on column changes.")
+                msg = self.axis.stopMessage(rowNum)
             else:
                 self.plugin.markDocumentVerified(focus)
-                msg = _(f"Verbalize row {rowNum} on column changes enabled.")
+                msg = self.axis.startMessage(rowNum)
             self.abort(message=msg, sendEscapes=0)
             return
 
@@ -736,8 +805,8 @@ class VerbalizationChecker:
         debugLog(f"_stepNavigateSubmenuItems: navCount={self.navCount}, focus='{fName}'")
 
         # Case 2 / Case 6: "Stop verbalizing row {N}"
-        if RE_ROW_STOP.search(fName):
-            rowNum = getRowFromMenuItem(fName, isStop=True)
+        if self.axis.reStop.search(fName):
+            rowNum = self.axis.getTarget(fName, isStop=True)
             if not self.isManual:
                 debugLog(f"MATCH: Focused item '{fName}' matches RE_ROW_STOP for row {rowNum} (auto mode). Preserving.")
                 self.plugin.markDocumentVerified(focus)
@@ -747,17 +816,17 @@ class VerbalizationChecker:
                 debugLog(f"MATCH: Focused item '{fName}' matches RE_ROW_STOP for row {rowNum} (manual mode). Activating Stop with Enter.")
                 sendKey("enter")
                 self.plugin.unmarkDocumentVerified(focus)
-                msg = _(f"Stop verbalizing row {rowNum} on column changes.")
+                msg = self.axis.stopMessage(rowNum)
                 self.abort(message=msg, sendEscapes=0)
                 return
 
         # Case 1: DISABLED ("Verbalize row {N} on column changes")
-        if RE_ROW_START.search(fName) and not RE_ROW_STOP.search(fName):
-            rowNum = getRowFromMenuItem(fName, isStop=False)
+        if self.axis.reStart.search(fName) and not self.axis.reStop.search(fName):
+            rowNum = self.axis.getTarget(fName, isStop=False)
             debugLog(f"MATCH: Focused item '{fName}' matches RE_ROW_START for row {rowNum}! Activating with Enter.")
             sendKey("enter")
             self.plugin.markDocumentVerified(focus)
-            msg = _(f"Verbalize row {rowNum} on column changes enabled.")
+            msg = self.axis.startMessage(rowNum)
             self.abort(message=msg, sendEscapes=0)
             return
 
@@ -767,7 +836,7 @@ class VerbalizationChecker:
             debugLog(f"Exceeded MAX_NAV_STEPS in submenu. Visited: {self.visitedItems}")
             self.abort(
                 message=_("Google Sheets verbalization state could not be determined."),
-                logWarn=f"Submenu items did not contain expected row verbalization setting. Visited: {self.visitedItems}",
+                logWarn=f"Submenu items did not contain expected verbalization setting. Visited: {self.visitedItems}",
                 sendEscapes=2
             )
             return

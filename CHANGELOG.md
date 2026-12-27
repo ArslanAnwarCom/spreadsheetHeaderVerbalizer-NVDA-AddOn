@@ -2,6 +2,19 @@
 
 All notable changes to **Spreadsheet Header Verbalizer** are documented in this file.
 
+## [1.0.2] - 2026-12-27
+
+### Added
+- **Column headers:** Press `NVDA + Shift + C` in Google Sheets or Microsoft Excel to have the current column announced whenever you move to another row. Press it again to stop. In Excel, the header column is remembered per workbook and worksheet, and can be used together with a header row.
+- Inside Google Sheets and Excel, the header shortcuts now take priority when another add-on, such as Typing SFX, uses the same keys. Shortcuts changed in Input Gestures are respected.
+
+### Changed
+- Removed **Check for Spreadsheet Header Verbalizer updates...** from NVDA's Tools menu. Use **Check for updates now** in the add-on's settings panel, or assign a shortcut in Input Gestures.
+- Update messages now use the same wording as the SoundClock, Typing SFX and VLC add-ons.
+
+### Fixed
+- **Microsoft Excel dates and numbers in narrow columns:** When a header didn't fit its column, Excel displayed `########` and NVDA spoke the number signs. The actual date or number is now spoken.
+
 ## [1.0.1] - 2026-12-18
 
 ### Added
