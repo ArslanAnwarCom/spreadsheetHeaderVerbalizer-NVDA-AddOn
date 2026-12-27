@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from tests import addon_path  # noqa: F401  (makes globalPlugins importable)
 from globalPlugins.spreadsheetHeaderVerbalizer.excel_verbalizer import (
     ExcelRowVerbalizer,
     _colLetterToNumber,

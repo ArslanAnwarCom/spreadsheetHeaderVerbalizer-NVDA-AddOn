@@ -46,6 +46,7 @@ class MockNVDAObject:
         return self
 
 # State machine simulation
+from tests import addon_path  # noqa: F401  (makes globalPlugins importable)
 from globalPlugins.spreadsheetHeaderVerbalizer.verbalizer import (
     CHROME_APP_NAMES,
     RE_VERBALIZE_SUBMENU,

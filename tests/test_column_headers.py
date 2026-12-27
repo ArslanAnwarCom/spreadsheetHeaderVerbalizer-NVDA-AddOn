@@ -6,6 +6,7 @@ from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+from tests import addon_path  # noqa: F401  (makes globalPlugins importable)
 import globalPlugins.spreadsheetHeaderVerbalizer as plugin
 from globalPlugins.spreadsheetHeaderVerbalizer import verbalizer
 from globalPlugins.spreadsheetHeaderVerbalizer.excel_verbalizer import (

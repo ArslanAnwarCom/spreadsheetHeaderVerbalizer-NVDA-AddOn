@@ -4,6 +4,7 @@ import re
 # Application names
 CHROME_APP_NAMES = frozenset({"chrome", "googlechrome", "chromium", "brave", "msedge"})
 
+from tests import addon_path  # noqa: F401  (makes globalPlugins importable)
 from globalPlugins.spreadsheetHeaderVerbalizer.verbalizer import (
     RE_VERBALIZE_SUBMENU,
     RE_ROW_STOP,

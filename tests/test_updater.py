@@ -1,5 +1,6 @@
 import unittest
 
+from tests import addon_path  # noqa: F401  (makes globalPlugins importable)
 from globalPlugins.spreadsheetHeaderVerbalizer.updater import (
     isLegacySelfAddon,
     isNewerVersion,
