@@ -13,7 +13,7 @@
 **Spreadsheet Header Verbalizer** gives NVDA users the same two shortcuts in both **Google Sheets** and **Microsoft Excel**: **`NVDA + Shift + R`** toggles row header verbalization on column changes, and **`NVDA + Shift + C`** toggles column header verbalization on row changes.
 
 * **In Google Sheets:** Uses Google Sheets' native Accessibility menu accelerators (`w` and `u`) to directly enable or stop *"Verbalize row {N} on column changes"* or *"Verbalize column {X} on row changes"* for your currently focused cell, with zero intermediate menu chatter.
-* **In Microsoft Excel:** Works in both **UI Automation (UIA)** and **COM** modes, announces the header cell **before** the focused cell when moving across columns or rows, and remembers your header row and column per workbook and worksheet across sessions.
+* **In Microsoft Excel:** Works in both **UI Automation (UIA)** and **COM** modes, announces the header cell **before** the focused cell when moving across columns or rows, and remembers your header row and column per workbook and worksheet across sessions. Dates and numbers in headers that don't fit their column are read properly instead of as number signs.
 * **Built-in GitHub Auto-Updater:** Automatically checks GitHub Releases when NVDA starts (and manually from the **Spreadsheet Header Verbalizer** category in NVDA's Settings) to download and install new `.nvda-addon` updates.
 
 ---
@@ -46,6 +46,8 @@ Row and column headers can be on at the same time.
 
 *(Outside supported browsers and Microsoft Excel, `NVDA + Shift + R` is passed through untouched. `NVDA + Shift + C` is passed through everywhere except Google Sheets and Microsoft Excel.)*
 
+Inside Google Sheets and Excel, these shortcuts take priority when another add-on, such as Typing SFX, uses the same keys. Shortcuts you change in Input Gestures are respected.
+
 ---
 
 ## Commands & Menu Items
@@ -55,6 +57,7 @@ Row and column headers can be on at the same time.
 | `NVDA + Shift + R` | Toggles row header verbalization on column changes in Google Sheets and Microsoft Excel. |
 | `NVDA + Shift + C` | Toggles column header verbalization on row changes in Google Sheets and Microsoft Excel. |
 | **NVDA Menu → Preferences → Settings → Spreadsheet Header Verbalizer → Check for updates now** | Manually checks GitHub Releases for a newer version and installs it if available. |
+| **NVDA Menu → Preferences → Settings → Spreadsheet Header Verbalizer → Automatically check for updates when NVDA starts** | Turns automatic update checks on or off. |
 | *Input Gestures → Google Sheets and Excel* | Allows assigning a custom shortcut to check for updates. |
 
 ---

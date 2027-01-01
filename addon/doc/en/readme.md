@@ -12,8 +12,8 @@
 **Spreadsheet Header Verbalizer** provides the same two shortcuts in both **Google Sheets** and **Microsoft Excel**: **`NVDA+Shift+R`** toggles row header verbalization on column changes, and **`NVDA+Shift+C`** toggles column header verbalization on row changes.
 
 * **Google Sheets:** Directly activates *"Verbalize row {N} on column changes"* / *"Stop verbalizing row {N}"* using Google Sheets' native keyboard accelerators (`w` for rows, `u` for columns) with zero intermediate menu chatter.
-* **Microsoft Excel:** Works in both **UI Automation (UIA)** and **COM** modes, announces the header cell **before** the focused cell when moving across columns or rows, and remembers your header row and column per workbook and worksheet across sessions.
-* **GitHub Auto-Updater:** Checks GitHub Releases automatically when NVDA starts and manually via **NVDA Menu → Preferences → Settings → Spreadsheet Header Verbalizer → Check for updates now**.
+* **Microsoft Excel:** Works in both **UI Automation (UIA)** and **COM** modes, announces the header cell **before** the focused cell when moving across columns or rows, and remembers your header row and column per workbook and worksheet across sessions. Dates and numbers in headers that don't fit their column are read properly instead of as number signs.
+* **GitHub Auto-Updater:** Checks GitHub Releases automatically when NVDA starts and manually via **NVDA Menu → Preferences → Settings → Spreadsheet Header Verbalizer → Check for updates now**. You can turn automatic checks off in the same place.
 
 ---
 
@@ -25,6 +25,10 @@
 | `NVDA+Shift+C` | Toggles column header verbalization on row changes in Google Sheets and Microsoft Excel. |
 
 *(Outside supported browsers and Microsoft Excel, `NVDA+Shift+R` is passed through untouched. `NVDA+Shift+C` is passed through everywhere except Google Sheets and Microsoft Excel.)*
+
+Inside Google Sheets and Excel, these shortcuts take priority when another add-on, such as Typing SFX, uses the same keys. Shortcuts you change in Input Gestures are respected.
+
+You can change these shortcuts, or assign one to check for updates, in **NVDA Menu → Preferences → Input gestures**, under **Google Sheets and Excel**.
 
 ---
 
